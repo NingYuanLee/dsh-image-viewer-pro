@@ -1,6 +1,6 @@
 # dsh-image-viewer-pro
 
-[![CI](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-image-viewer-pro.svg)](https://www.npmjs.com/package/dsh-image-viewer-pro) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Node >=22.19](https://img.shields.io/badge/node-%3E%3D22.19.0-339933.svg)](#兼容性) [![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.1--rc.2%20%3C0.3.0--0%20%7C%7C%20%3E%3D0.2.2--0%20%3C0.3.0--0-6f42c1)](#兼容性) [![topic: dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1.svg)](https://github.com/topics/dsh-plugin) [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![CI](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-image-viewer-pro.svg)](https://www.npmjs.com/package/dsh-image-viewer-pro) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Node >=22.19](https://img.shields.io/badge/node-%3E%3D22.19.0-339933.svg)](#兼容性) [![dsh](https://img.shields.io/badge/dsh-%3E%3D0.3.0--rc.1%20supported-6f42c1)](#兼容性) [![topic: dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1.svg)](https://github.com/topics/dsh-plugin) [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 **聊天里的图片，按查看器来用，而不是一张图加一个关闭按钮。** 缩放、平移、旋转、图集、下载、复制、拖动窗口，以及用这台电脑上已有的应用打开，都在同一个弹层里。滚轮、拖动和旋转每帧只更新合成层；下一张先解码再换上，避免切图时先闪到错误比例。它替换官方只有「关闭」的预览。
 
@@ -66,7 +66,7 @@ DSH 0.2.1-rc.2 的图片预览只提供「关闭」：看不清小字、不能�
 - **下载原图**：带进度提示，完成后保存到系统下载目录。
 - **复制图片**：写入剪贴板（非 PNG 自动转 PNG）。
 - **图集浏览**：同一会话里的多张图用左右圆形按钮或 `←` / `→` 切换，显示 `当前 / 总数`。新图从所点的一侧推入，旧图向另一侧离开，大约 420ms，和弹窗打开同一条曲线。连点时先把正在播放的切换落到终点，再播下一次。系统开启「减少动态效果」时仍立即换图。
-- **打开**：本地图片是分体按钮。主按钮显示默认应用的图标，并用该应用打开；下拉列出 `session.workspacePathApplications` 返回的关联应用（默认项标注「默认」），底部是「显示文件位置」。远程 `http(s)` 仍是「新标签打开」。`blob:` 与 `data:` 不显示这个按钮。打开和显示位置都走 Host 的 `session.openWorkspacePath`。
+- **打开**：本地图片是分体按钮。主按钮显示默认应用的图标，并用该应用打开；下拉列出关联应用，底部是「显示文件位置」。远程 `http(s)` 仍是「新标签打开」。`blob:` 与 `data:` 不显示这个按钮。操作优先使用 Host 的 `desktopFiles` Remote，旧版回退到 `session`。
 - **原生观感**：遮罩覆盖窗口内容区（含应用自己的顶部工具条），但桌面端会避开原生标题栏/菜单栏（Windows 下按 `--dsh-frame-chrome-top` 起始），原生菜单栏不会被压暗；弹窗只在遮罩内拖动；遮罩与弹层使用 DSH 主题令牌，跟随亮/暗主题；支持 `prefers-reduced-motion`。
 
 ## 覆盖范围
@@ -182,8 +182,8 @@ dsh plugin --profile web remove dsh-image-viewer-pro
 ## 兼容性
 
 - 已在 **DSH `0.2.1-rc.2`**（Web GUI / 桌面端，同为 Web 渲染层）与 **DSH `0.2.2-rc.1`** 实机验证。
-- 声明 `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0` 与 `engines.node: >=22.19.0`，安装与启动时会校验。
-- 依赖 Host 的 `remote` / `remote.session` 服务来打开本地文件或显示文件位置；服务不可用时该操作退化为提示，不影响其他功能。
+- 声明 `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0` 与 `engines.node: >=22.19.0`。DSH 0.3.0-rc.1 已覆盖离线契约测试，仍需实际 profile 验证。
+- 打开或定位本地文件优先使用 `remote.desktopFiles`，旧版回退到 `remote.session`。
 
 ## 与 DSH 插件规范的对齐
 
@@ -194,7 +194,7 @@ dsh plugin --profile web remove dsh-image-viewer-pro
 | `package.json` 声明 `dsh.bundle`（可被 `dsh plugin add` 安装） | ✅ `dsh.bundle.patch` |
 | `package.json` 声明 `dsh.manifestVersion: 1` | ✅ `dsh.manifestVersion: 1` |
 | 仓库根提供 `cordis.patch.yml`，行名与包名一致 | ✅ `name: dsh-image-viewer-pro` |
-| 声明支持的 DSH 版本 | ✅ `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 \|\| >=0.2.2-0 <0.3.0-0` |
+| 声明支持的 DSH 版本 | 见上方兼容性声明；0.3.0-rc.1 待实机验证 |
 | 声明支持的 Node 版本 | ✅ `engines.node: >=22.19.0` |
 | 官方 `@deepseek-ai/*` 包用 `peerDependencies` 声明 | ✅ 不 import 任何官方包，无需 peer |
 | 插件元信息（标题/描述/图标） | ✅ `locale/{zh,en}.json` + `icon.svg` |

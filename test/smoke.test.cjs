@@ -149,6 +149,42 @@ async function main() {
     assert.strictEqual(typeof bundle.apply, 'function')
   })
 
+  check('desktop file actions prefer the current namespace and retain legacy fallback', () => {
+    const callbacks = new Map()
+    const disposers = []
+    document.addEventListener = () => {}
+    document.removeEventListener = () => {}
+    bundle.apply({
+      inject(names, callback) { callbacks.set(names[1], callback) },
+      effect(callback) { disposers.push(callback()) },
+    })
+    const calls = []
+    const legacy = callbacks.get('remote.session')({ remote: { session: {
+      openWorkspacePath: (request) => calls.push(['legacy', request]),
+      workspacePathApplications: (request) => calls.push(['legacy apps', request]),
+    } } })
+    bundle.__test.hostFileActions().open({ path: 'a' })
+    bundle.__test.hostFileActions().applications('a')
+    const modern = callbacks.get('remote.desktopFiles')({ remote: { desktopFiles: {
+      open: (request) => calls.push(['modern', request]),
+      applications: (request) => calls.push(['modern apps', request]),
+      canOpen: () => calls.push(['can open']),
+    } } })
+    bundle.__test.hostFileActions().canOpen()
+    bundle.__test.hostFileActions().open({ path: 'b', action: 'reveal' })
+    bundle.__test.hostFileActions().applications('b')
+    modern()
+    bundle.__test.hostFileActions().open({ path: 'c' })
+    legacy()
+    assert.strictEqual(bundle.__test.hostFileActions(), undefined)
+    assert.deepStrictEqual(calls, [
+      ['legacy', { path: 'a' }], ['legacy apps', { path: 'a' }], ['can open'],
+      ['modern', { path: 'b', action: 'reveal' }], ['modern apps', { path: 'b' }],
+      ['legacy', { path: 'c' }],
+    ])
+    disposers.forEach(dispose => dispose())
+  })
+
   // 6. Bundle manifest: installable with `dsh plugin add`, Web client scanned.
   check('bundle manifest', () => {
     assert.strictEqual(manifest.dsh.bundle.patch, './cordis.patch.yml')
@@ -157,7 +193,7 @@ async function main() {
     // The bundle imports no client module, so it must not order itself behind one.
     assert.strictEqual(manifest.dsh.client.inject, undefined)
     assert.strictEqual(manifest.dsh.manifestVersion, 1)
-    assert.strictEqual(manifest.engines.dsh, '>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0')
+    assert.strictEqual(manifest.engines.dsh, '>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0')
     assert.strictEqual(manifest.engines.node, '>=22.19.0')
     assert.ok(manifest.keywords.includes('dsh-plugin'))
   })

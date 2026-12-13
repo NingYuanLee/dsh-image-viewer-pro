@@ -568,6 +568,8 @@ window.__ModuleLoader__.load({
     let viewer = null
     /** Client context carrying the remote services, set only when the Host provides them. */
     let remoteCtx = null
+    /** Client context carrying the current `remote.desktopFiles` namespace. */
+    let desktopCtx = null
     /** Dialog nodes built once and reattached. Rebuilding them dominated open/close. */
     let shell = null
     /** Stage geometry cached for the life of a gesture; invalidated when it moves. */
@@ -692,28 +694,23 @@ window.__ModuleLoader__.load({
         return
       }
       const path = filePathOf(src)
-      let session
-      try {
-        session = remoteCtx?.remote?.session
-      } catch (error) {
-        console.warn('image-viewer-pro: remote session unavailable', error)
-      }
-      if (path !== undefined && typeof session?.openWorkspacePath === 'function') {
+      const actions = hostFileActions()
+      if (path !== undefined && actions) {
         try {
-          const available = await session.canOpenWorkspacePath?.()
+          const available = await actions.canOpen()
           if (available?.ok === true && available.value === false) {
             toast(T.openUnavailable)
             return
           }
           // The open variant carries no action; only reveal does.
-          const result = await session.openWorkspacePath({ path })
+          const result = await actions.open({ path })
           if (result?.ok === true) return
           console.warn('image-viewer-pro: host refused to open path', {
             path,
             reason: result?.error?.code ?? result?.error?.message,
           })
         } catch (error) {
-          console.warn('image-viewer-pro: openWorkspacePath failed', error)
+          console.warn('image-viewer-pro: host open failed', error)
         }
         toast(T.openFailed)
         return
@@ -722,33 +719,63 @@ window.__ModuleLoader__.load({
       window.open(src, '_blank', 'noopener,noreferrer')
     }
 
-    function hostSession() {
+    /**
+     * Host file actions for a local path.
+     *
+     * The current namespace is `remote.desktopFiles` (0.2.3-alpha.3 moved the
+     * native file actions out of `remote.session`). Older hosts keep the same
+     * actions on `remote.session`, so both are resolved and the modern one wins.
+     */
+    function hostFileActions() {
+      let desktop
       try {
-        return remoteCtx?.remote?.session
+        desktop = desktopCtx?.remote?.desktopFiles
+      } catch (error) {
+        console.warn('image-viewer-pro: remote desktopFiles unavailable', error)
+      }
+      if (desktop && typeof desktop.open === 'function') {
+        return {
+          canOpen: () => desktop.canOpen?.(),
+          open: (request) => desktop.open(request),
+          applications: typeof desktop.applications === 'function' ? (path) => desktop.applications({ path }) : undefined,
+        }
+      }
+      let session
+      try {
+        session = remoteCtx?.remote?.session
       } catch (error) {
         console.warn('image-viewer-pro: remote session unavailable', error)
-        return undefined
       }
+      if (session && typeof session.openWorkspacePath === 'function') {
+        return {
+          canOpen: () => session.canOpenWorkspacePath?.(),
+          open: (request) => session.openWorkspacePath(request),
+          applications: typeof session.workspacePathApplications === 'function'
+            ? (path) => session.workspacePathApplications({ path })
+            : undefined,
+        }
+      }
+      return undefined
     }
 
     /** Open or reveal a local file through the Host. `application` is a catalog id. */
     async function openWorkspace(path, extra) {
-      const session = hostSession()
-      if (path === undefined || typeof session?.openWorkspacePath !== 'function') return false
+      const actions = hostFileActions()
+      if (path === undefined || !actions) return false
       try {
-        const available = await session.canOpenWorkspacePath?.()
+        const available = await actions.canOpen()
         if (available?.ok === true && available.value === false) {
           toast(T.openUnavailable)
           return false
         }
-        const result = await session.openWorkspacePath({ path, ...extra })
+        const result = await actions.open({ path, ...extra })
         if (result?.ok === true) return true
         console.warn('image-viewer-pro: host refused to open path', {
           path,
           reason: result?.error?.code ?? result?.error?.message,
         })
       } catch (error) {
-        console.warn('image-viewer-pro: openWorkspacePath failed', error)
+        console.warn('image-viewer-pro: host open failed', error)
       }
       toast(T.openFailed)
       return false
@@ -869,14 +896,14 @@ window.__ModuleLoader__.load({
       viewer.openMain.setAttribute('aria-label', T.openLocal)
       setOpenFace(undefined, true)
       const path = filePathOf(src)
-      const session = hostSession()
-      if (path === undefined || typeof session?.workspacePathApplications !== 'function') {
+      const actions = hostFileActions()
+      if (path === undefined || typeof actions?.applications !== 'function') {
         viewer.openState = { apps: [], preferred: undefined, failed: false, mode: 'legacy' }
         viewer.openMore.hidden = true
         setOpenFace(undefined, false)
         return
       }
-      void session.workspacePathApplications({ path }).then((result) => {
+      void Promise.resolve(actions.applications(path)).then((result) => {
         if (viewer === null || viewer.openToken !== token) return
         const apps = result?.ok === true && Array.isArray(result.value)
           ? result.value.filter((app) => app && typeof app.id === 'string' && typeof app.name === 'string')
@@ -892,7 +919,7 @@ window.__ModuleLoader__.load({
         setOpenFace(preferred?.icon, false)
       }).catch((error) => {
         if (viewer === null || viewer.openToken !== token) return
-        console.warn('image-viewer-pro: workspacePathApplications failed', error)
+        console.warn('image-viewer-pro: host application list failed', error)
         viewer.openState = { apps: [], preferred: undefined, failed: true, mode: 'ready' }
         viewer.openMain.title = T.reveal
         viewer.openMain.setAttribute('aria-label', T.reveal)
@@ -2155,15 +2182,24 @@ window.__ModuleLoader__.load({
               if (remoteCtx === scoped) remoteCtx = null
             }
           })
+          // Separate injection: a Host without the current namespace must still
+          // reach the legacy one, and an inject waits for every listed service.
+          ctx.inject(['remote', 'remote.desktopFiles'], (scoped) => {
+            desktopCtx = scoped
+            return () => {
+              if (desktopCtx === scoped) desktopCtx = null
+            }
+          })
         }
         if (typeof ctx?.effect === 'function') {
           ctx.effect(() => () => {
             remoteCtx = null
+            desktopCtx = null
             uninstall()
           })
         }
       },
-      __test: { clamp, clampPanelPosition, fitScale, fileNameOf, percentOf, formatBytes, formatOf, pageDirection },
+      __test: { clamp, clampPanelPosition, fitScale, fileNameOf, percentOf, formatBytes, formatOf, pageDirection, hostFileActions },
     }
   },
 })

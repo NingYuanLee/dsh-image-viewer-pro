@@ -1,6 +1,6 @@
 # dsh-image-viewer-pro
 
-[![CI](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-image-viewer-pro.svg)](https://www.npmjs.com/package/dsh-image-viewer-pro) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Node >=22.19](https://img.shields.io/badge/node-%3E%3D22.19.0-339933.svg)](#compatibility) [![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.1--rc.2%20%3C0.3.0--0%20%7C%7C%20%3E%3D0.2.2--0%20%3C0.3.0--0-6f42c1)](#compatibility) [![topic: dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1.svg)](https://github.com/topics/dsh-plugin) [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+[![CI](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/NingYuanLee/dsh-image-viewer-pro/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-image-viewer-pro.svg)](https://www.npmjs.com/package/dsh-image-viewer-pro) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Node >=22.19](https://img.shields.io/badge/node-%3E%3D22.19.0-339933.svg)](#compatibility) [![dsh](https://img.shields.io/badge/dsh-%3E%3D0.3.0--rc.1%20supported-6f42c1)](#compatibility) [![topic: dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1.svg)](https://github.com/topics/dsh-plugin) [![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 **A viewer for images inside a DeepSeek Harness conversation — not a close button with a picture behind it.** Zoom, pan, rotate, a gallery, download, copy, a dialog you can drag, and open-with the apps already on the machine, in one layer. Wheel, drag, and rotate update on the compositor once per frame; the next image is decoded before it is shown, so a page turn does not flash at the wrong size. It replaces the stock preview that only offers Close.
 
@@ -66,7 +66,7 @@ The viewer improves *looking*; it cannot make an image appear. See [Getting imag
 - **Download original** — with progress; saves to the system downloads folder.
 - **Copy image** — writes a PNG to the clipboard.
 - **Gallery** — browse the other images in the same conversation with the round side arrows or `←` / `→`; shows `current / total`. The incoming picture pushes in from the side you asked for and the previous one leaves the other way, about 420ms on the same curve as the dialog open. A second step settles the one already playing. Reduced motion still cuts straight across.
-- **Open** — a local file uses a split button. The main face shows the default app's icon and opens the file with that app; the menu lists every associated app reported by `session.workspacePathApplications` (the default is marked) and ends with "Show file location". A remote `http(s)` image stays a new-tab button. `blob:` and `data:` sources hide it. Opening and revealing both go through the Host's `session.openWorkspacePath`.
+- **Open** — a local file uses a split button. The main face shows the default app's icon and opens the file with that app; the menu lists associated apps and ends with "Show file location". A remote `http(s)` image stays a new-tab button. `blob:` and `data:` sources hide it. The Host's `desktopFiles` Remote handles these operations, with a `session` fallback on older hosts.
 - **Native look** — the backdrop covers the window content area (the app's own top toolbar included) but stops below the desktop frame's native title/menu bar on Windows (`--dsh-frame-chrome-top`), and the dialog moves only inside that area; both use DSH theme tokens, follow light/dark, and honour `prefers-reduced-motion`.
 
 ## What it takes over
@@ -180,8 +180,8 @@ Or disable / remove it from the Plugins page. Uninstalling restores the stock pr
 ## Compatibility
 
 - Verified on **DSH `0.2.1-rc.2`** (Web GUI and desktop, both Web renderers) and **DSH `0.2.2-rc.1`**.
-- Declares `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0` and `engines.node: >=22.19.0`, checked on install and profile boot.
-- Uses the Host `remote` / `remote.session` services to open or reveal a local file. When those services are unavailable the action degrades to a notice and everything else keeps working.
+- Declares `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-0 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0` and `engines.node: >=22.19.0`. DSH 0.3.0-rc.1 has offline contract coverage but still needs live profile verification.
+- Uses `remote.desktopFiles` to open or reveal a local file, falling back to `remote.session` on older hosts.
 
 ## Conformance with DSH plugin conventions
 
@@ -192,7 +192,7 @@ Checked against the official *Packaging and installing plugins* docs and the awe
 | `package.json` declares `dsh.bundle` (installable via `dsh plugin add`) | ✅ `dsh.bundle.patch` |
 | `package.json` declares `dsh.manifestVersion: 1` | ✅ `dsh.manifestVersion: 1` |
 | Root `cordis.patch.yml` whose row name matches the package | ✅ `name: dsh-image-viewer-pro` |
-| Supported DSH version range | ✅ `engines.dsh: >=0.2.1-rc.2 <0.3.0-0 \|\| >=0.2.2-0 <0.3.0-0` |
+| Supported DSH version range | `engines.dsh` as declared in Compatibility above; live 0.3.0-rc.1 verification pending |
 | Supported Node version | ✅ `engines.node: >=22.19.0` |
 | Official `@deepseek-ai/*` packages as `peerDependencies` | ✅ imports none, so no peers required |
 | Presentation metadata (title / description / icon) | ✅ `locale/{zh,en}.json` + `icon.svg` |
